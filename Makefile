@@ -57,6 +57,9 @@ run-queue: spsc_queue_tests
 run-controller: controller_tests
 	./controller_tests
 
+run-text-gateway: text_gateway_tests
+	./text_gateway_tests
+	
 clean:
 	rm -f $(TARGETS) $(OBJECTS) $(DEPENDENCIES)
 
