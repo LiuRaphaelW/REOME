@@ -1,13 +1,15 @@
 CXX := clang++
 
-TARGETS := order_book_tests spsc_queue_tests controller_tests text_gateway_tests
+TARGETS := order_book_tests spsc_queue_tests controller_tests text_gateway_tests server tcp_client
 
 ORDER_BOOK_OBJECTS := src/Match.o tests/TestMatching.o
 QUEUE_OBJECTS := tests/TestSpscQueue.o
 CONTROLLER_OBJECTS := src/Match.o src/MatchingEngineController.o tests/TestController.o
 TEXT_GATEWAY_OBJECTS := src/TextGateway.o tests/TestTextGateway.o
+SERVER_OBJECTS := src/ServerMain.o src/TcpServer.o src/TextGateway.o src/MatchingEngineController.o src/Match.o
+CLIENT_OBJECTS := src/TcpClient.o
 
-OBJECTS := $(sort $(ORDER_BOOK_OBJECTS) $(QUEUE_OBJECTS) $(CONTROLLER_OBJECTS) $(TEXT_GATEWAY_OBJECTS))
+OBJECTS := $(sort $(ORDER_BOOK_OBJECTS) $(QUEUE_OBJECTS) $(CONTROLLER_OBJECTS) $(TEXT_GATEWAY_OBJECTS) $(SERVER_OBJECTS) $(CLIENT_OBJECTS))
 DEPENDENCIES := $(OBJECTS:.o=.d)
 
 CPPFLAGS := -Iinclude -MMD -MP
@@ -30,6 +32,12 @@ controller_tests: $(CONTROLLER_OBJECTS)
 
 text_gateway_tests: $(TEXT_GATEWAY_OBJECTS)
 	$(CXX) $(TEXT_GATEWAY_OBJECTS) $(LDFLAGS) -o $@
+
+server: $(SERVER_OBJECTS)
+	$(CXX) $(SERVER_OBJECTS) $(LDFLAGS) -o $@
+
+tcp_client: $(CLIENT_OBJECTS)
+	$(CXX) $(CLIENT_OBJECTS) $(LDFLAGS) -o $@
 
 %.o: %.cpp
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@

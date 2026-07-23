@@ -1,0 +1,20 @@
+# Build outputs
+*.o
+*.d
+order_book_tests
+spsc_queue_tests
+controller_tests
+text_gateway_tests
+server
+tcp_client
+
+# Local config / secrets
+.env
+*.local
+config.local.json
+
+# macOS
+.DS_Store
+
+# Optional: ignore personal VS Code settings
+.vscode/
