@@ -1,11 +1,12 @@
 #pragma once
 
 #include "Order.hpp"
+
+#include <cstdint>
 #include <variant>
 
-
 using RequestId = std::uint64_t;
-
+using ClientSessionId = std::uint64_t;
 
 enum class CommandType {
     Submit,
@@ -15,7 +16,6 @@ enum class CommandType {
 struct SubmitOrderCommand {
     RequestId requestId;
     Order order;
-    ClientId clientId;
 };
 
 struct CancelCommand {
@@ -23,6 +23,8 @@ struct CancelCommand {
     OrderId orderId;
     ClientId clientId;
 };
+
+using Command = std::variant<SubmitOrderCommand, CancelCommand>;
 
 enum class ReceiptType {
     Accepted,
@@ -39,5 +41,13 @@ struct Receipt {
     OrderResult orderResult;
 };
 
+struct InboundCommand {
+    ClientSessionId sessionId;
+    Command command;
+};
 
-using Command = std::variant<SubmitOrderCommand, CancelCommand>;
+struct OutboundReceipt {
+    ClientSessionId sessionId;
+    Receipt receipt;
+};
+

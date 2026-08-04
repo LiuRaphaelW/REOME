@@ -7,10 +7,11 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <cstdint>
 
 int main(int argc, char* argv[]) {
     std::string host = "127.0.0.1";
-    int port = 9000;
+    std::uint16_t port = 9000;
 
     if (argc >= 2) {
         host = argv[1];

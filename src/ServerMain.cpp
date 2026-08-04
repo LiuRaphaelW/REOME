@@ -2,34 +2,14 @@
 #include "TcpServer.hpp"
 #include "TextGateway.hpp"
 
+#include <atomic>
 #include <cstdint>
-#include <cstdlib>
+#include <exception>
 #include <iostream>
 #include <optional>
 #include <string>
+#include <thread>
 #include <utility>
-
-namespace {
-    std::string makeResponse(const Receipt& receipt) {
-        if (receipt.type == ReceiptType::Accepted) {
-            return "ACCEPTED requestId=" + std::to_string(receipt.requestId) +
-                   " orderId=" + std::to_string(receipt.orderId) +
-                   " trades=" + std::to_string(receipt.orderResult.trades.size());
-        }
-
-        if (receipt.type == ReceiptType::Canceled) {
-            return "CANCELED requestId=" + std::to_string(receipt.requestId) +
-                   " orderId=" + std::to_string(receipt.orderId);
-        }
-
-        if (receipt.type == ReceiptType::Rejected) {
-            return "REJECTED requestId=" + std::to_string(receipt.requestId) +
-                   " orderId=" + std::to_string(receipt.orderId);
-        }
-
-        return "EVENT";
-    }
-}
 
 int main(int argc, char* argv[]) {
     std::uint16_t port = 9000;
@@ -38,36 +18,64 @@ int main(int argc, char* argv[]) {
         port = static_cast<std::uint16_t>(std::stoi(argv[1]));
     }
 
-    SpscQueue<Command, 1024> commandQueue;
-    SpscQueue<Receipt, 1024> receiptQueue;
+    MatchingEngineController::CommandQueue commandQueue;
+    MatchingEngineController::ReceiptQueue receiptQueue;
 
     MatchingEngineController controller(commandQueue, receiptQueue);
     TextGateway gateway;
     TcpServer server(port);
 
-    server.run([&](const std::string& line) {
-        std::optional<Command> command = gateway.parseCommand(line);
+    std::atomic<bool> running{true};
 
-        if (!command.has_value()) {
-            return std::string{"REJECTED malformed command"};
+    std::thread engineThread([&]() {
+        while (running.load(std::memory_order_relaxed)) {
+            if (!controller.processOneCommand()) {
+                std::this_thread::yield();
+            }
         }
-
-        if (!commandQueue.push(std::move(*command))) {
-            return std::string{"REJECTED command queue full"};
-        }
-
-        if (!controller.processOneCommand()) {
-            return std::string{"REJECTED controller failed"};
-        }
-
-        Receipt receipt{};
-
-        if (!receiptQueue.pop(receipt)) {
-            return std::string{"REJECTED no receipt produced"};
-        }
-
-        return makeResponse(receipt);
     });
+
+    try {
+        server.run(
+            [&](ClientSessionId sessionId, const std::string& line)
+                -> std::optional<std::string> {
+                std::optional<Command> command = gateway.parseCommand(line);
+
+                if (!command.has_value()) {
+                    return std::string{"REJECTED malformed command"};
+                }
+
+                InboundCommand inbound{
+                    sessionId,
+                    std::move(*command)
+                };
+
+                if (!commandQueue.push(std::move(inbound))) {
+                    return std::string{"REJECTED command queue full"};
+                }
+
+                return std::nullopt;
+            },
+
+            [&](const TcpServer::SendToClient& sendToClient) {
+                OutboundReceipt outbound{};
+
+                while (receiptQueue.pop(outbound)) {
+                    sendToClient(
+                        outbound.sessionId,
+                        gateway.encodeReceipt(outbound.receipt)
+                    );
+                }
+            }
+        );
+    } catch (...) {
+        running.store(false, std::memory_order_relaxed);
+        engineThread.join();
+        throw;
+    }
+
+    running.store(false, std::memory_order_relaxed);
+    engineThread.join();
 
     return 0;
 }

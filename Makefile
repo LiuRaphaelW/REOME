@@ -14,8 +14,8 @@ DEPENDENCIES := $(OBJECTS:.o=.d)
 
 CPPFLAGS := -Iinclude -MMD -MP
 CXXFLAGS := -std=c++20 -Wall -Wextra -Wpedantic -g -O0 \
-            -fsanitize=address,undefined -fno-omit-frame-pointer
-LDFLAGS := -fsanitize=address,undefined
+            -fsanitize=address,undefined -fno-omit-frame-pointer -pthread
+LDFLAGS := -fsanitize=address,undefined -pthread
 
 .PHONY: all run run-order-book run-queue run-controller run-text-gateway clean
 
@@ -59,7 +59,7 @@ run-controller: controller_tests
 
 run-text-gateway: text_gateway_tests
 	./text_gateway_tests
-	
+
 clean:
 	rm -f $(TARGETS) $(OBJECTS) $(DEPENDENCIES)
 

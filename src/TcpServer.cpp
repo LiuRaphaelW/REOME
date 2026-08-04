@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <iostream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -64,7 +65,7 @@ namespace {
 
     bool readFromClient(
         ClientSession& client,
-        const std::function<std::string(const std::string&)>& handleLine
+        const TcpServer::LineHandler& handleLine
     ) {
         char buffer[1024];
 
@@ -87,10 +88,13 @@ namespace {
 
             client.pendingInput.erase(0, newlinePosition + 1);
 
-            std::string response = handleLine(line);
-            response.push_back('\n');
+            std::optional<std::string> response = handleLine(client.sessionId, line);
 
-            sendAll(client.socketFd, response);
+            if (response.has_value()) {
+                std::string outgoing = *response;
+                outgoing.push_back('\n');
+                sendAll(client.socketFd, outgoing);
+            }
 
             newlinePosition = client.pendingInput.find('\n');
         }
@@ -104,7 +108,8 @@ TcpServer::TcpServer(std::uint16_t port)
 }
 
 void TcpServer::run(
-    const std::function<std::string(const std::string&)>& handleLine
+    const LineHandler& handleLine,
+    const TickHandler& handleTick
 ) {
     int serverFd = createServerSocket(port_);
 
@@ -112,6 +117,7 @@ void TcpServer::run(
 
     std::vector<pollfd> pollFds;
     std::vector<ClientSession> clients;
+    ClientSessionId nextSessionId{1};
 
     pollFds.push_back(pollfd{
         serverFd,
@@ -120,17 +126,18 @@ void TcpServer::run(
     });
 
     while (true) {
-        int readyCount = poll(pollFds.data(), pollFds.size(), -1);
+        int readyCount = poll(pollFds.data(), pollFds.size(), 10);
 
         if (readyCount < 0) {
             throw std::runtime_error("poll failed");
         }
 
-        if (pollFds[0].revents & POLLIN) {
+        if ((pollFds[0].revents & POLLIN) != 0) {
             int clientFd = accept(serverFd, nullptr, nullptr);
 
             if (clientFd >= 0) {
                 clients.push_back(ClientSession{
+                    nextSessionId++,
                     clientFd,
                     ""
                 });
@@ -149,9 +156,9 @@ void TcpServer::run(
         for (std::size_t i = 1; i < pollFds.size();) {
             bool shouldRemoveClient = false;
 
-            if (pollFds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) {
+            if ((pollFds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
                 shouldRemoveClient = true;
-            } else if (pollFds[i].revents & POLLIN) {
+            } else if ((pollFds[i].revents & POLLIN) != 0) {
                 ClientSession& client = clients[i - 1];
 
                 if (!readFromClient(client, handleLine)) {
@@ -171,6 +178,21 @@ void TcpServer::run(
                 ++i;
             }
         }
+
+        SendToClient sendToClient = [&](ClientSessionId sessionId, const std::string& message) {
+            for (ClientSession& client : clients) {
+                if (client.sessionId == sessionId) {
+                    std::string outgoing = message;
+                    outgoing.push_back('\n');
+                    sendAll(client.socketFd, outgoing);
+                    return true;
+                }
+            }
+
+            return false;
+        };
+
+        handleTick(sendToClient);
     }
 
     close(serverFd);

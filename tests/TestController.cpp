@@ -25,8 +25,8 @@ Order makeOrder(
 }
 
 void testControllerReturnsFalseWhenNoCommand() {
-    SpscQueue<Command, 1024> commandQueue;
-    SpscQueue<Receipt, 1024> receiptQueue;
+    MatchingEngineController::CommandQueue commandQueue;
+    MatchingEngineController::ReceiptQueue receiptQueue;
 
     MatchingEngineController controller(commandQueue, receiptQueue);
 
@@ -34,124 +34,142 @@ void testControllerReturnsFalseWhenNoCommand() {
 }
 
 void testSubmitCommandProducesAcceptedReceipt() {
-    SpscQueue<Command, 1024> commandQueue;
-    SpscQueue<Receipt, 1024> receiptQueue;
+    MatchingEngineController::CommandQueue commandQueue;
+    MatchingEngineController::ReceiptQueue receiptQueue;
 
     MatchingEngineController controller(commandQueue, receiptQueue);
 
-    SubmitOrderCommand command{
-        1,
-        makeOrder(100, 42, Side::Sell, 100, 10),
-        42
-    };
+    assert(commandQueue.push(InboundCommand{
+        7,
+        Command{SubmitOrderCommand{
+            1,
+            makeOrder(100, 42, Side::Sell, 100, 10)
+        }}
+    }));
 
-    assert(commandQueue.push(command));
     assert(controller.processOneCommand());
 
-    Receipt receipt{};
+    OutboundReceipt outbound{};
 
-    assert(receiptQueue.pop(receipt));
-    assert(receipt.type == ReceiptType::Accepted);
-    assert(receipt.requestId == 1);
-    assert(receipt.clientId == 42);
-    assert(receipt.orderId == 100);
-    assert(receipt.orderResult.trades.empty());
+    assert(receiptQueue.pop(outbound));
+    assert(outbound.sessionId == 7);
+    assert(outbound.receipt.type == ReceiptType::Accepted);
+    assert(outbound.receipt.requestId == 1);
+    assert(outbound.receipt.clientId == 42);
+    assert(outbound.receipt.orderId == 100);
+    assert(outbound.receipt.orderResult.trades.empty());
 }
 
 void testSubmitCommandProducesTradeReceipt() {
-    SpscQueue<Command, 1024> commandQueue;
-    SpscQueue<Receipt, 1024> receiptQueue;
+    MatchingEngineController::CommandQueue commandQueue;
+    MatchingEngineController::ReceiptQueue receiptQueue;
 
     MatchingEngineController controller(commandQueue, receiptQueue);
 
-    assert(commandQueue.push(SubmitOrderCommand{
-        1,
-        makeOrder(100, 42, Side::Sell, 100, 10),
-        42
+    assert(commandQueue.push(InboundCommand{
+        7,
+        Command{SubmitOrderCommand{
+            1,
+            makeOrder(100, 42, Side::Sell, 100, 10)
+        }}
     }));
 
     assert(controller.processOneCommand());
 
-    Receipt ignored{};
+    OutboundReceipt ignored{};
     assert(receiptQueue.pop(ignored));
+    assert(ignored.sessionId == 7);
 
-    assert(commandQueue.push(SubmitOrderCommand{
-        2,
-        makeOrder(101, 43, Side::Buy, 100, 10),
-        43
+    assert(commandQueue.push(InboundCommand{
+        8,
+        Command{SubmitOrderCommand{
+            2,
+            makeOrder(101, 43, Side::Buy, 100, 10)
+        }}
     }));
 
     assert(controller.processOneCommand());
 
-    Receipt receipt{};
-    assert(receiptQueue.pop(receipt));
+    OutboundReceipt outbound{};
+    assert(receiptQueue.pop(outbound));
 
-    assert(receipt.type == ReceiptType::Accepted);
-    assert(receipt.requestId == 2);
-    assert(receipt.clientId == 43);
-    assert(receipt.orderId == 101);
-    assert(receipt.orderResult.trades.size() == 1);
-    assert(receipt.orderResult.trades[0].buyOrderId == 101);
-    assert(receipt.orderResult.trades[0].sellOrderId == 100);
-    assert(receipt.orderResult.trades[0].price == 100);
-    assert(receipt.orderResult.trades[0].quantity == 10);
+    assert(outbound.sessionId == 8);
+    assert(outbound.receipt.type == ReceiptType::Accepted);
+    assert(outbound.receipt.requestId == 2);
+    assert(outbound.receipt.clientId == 43);
+    assert(outbound.receipt.orderId == 101);
+    assert(outbound.receipt.orderResult.trades.size() == 1);
+    assert(outbound.receipt.orderResult.trades[0].buyOrderId == 101);
+    assert(outbound.receipt.orderResult.trades[0].sellOrderId == 100);
+    assert(outbound.receipt.orderResult.trades[0].price == 100);
+    assert(outbound.receipt.orderResult.trades[0].quantity == 10);
 }
 
 void testCancelCommandProducesCanceledReceipt() {
-    SpscQueue<Command, 1024> commandQueue;
-    SpscQueue<Receipt, 1024> receiptQueue;
+    MatchingEngineController::CommandQueue commandQueue;
+    MatchingEngineController::ReceiptQueue receiptQueue;
 
     MatchingEngineController controller(commandQueue, receiptQueue);
 
-    assert(commandQueue.push(SubmitOrderCommand{
-        1,
-        makeOrder(100, 42, Side::Sell, 100, 10),
-        42
+    assert(commandQueue.push(InboundCommand{
+        7,
+        Command{SubmitOrderCommand{
+            1,
+            makeOrder(100, 42, Side::Sell, 100, 10)
+        }}
     }));
 
     assert(controller.processOneCommand());
 
-    Receipt ignored{};
+    OutboundReceipt ignored{};
     assert(receiptQueue.pop(ignored));
 
-    assert(commandQueue.push(CancelCommand{
-        2,
-        100,
-        42
+    assert(commandQueue.push(InboundCommand{
+        7,
+        Command{CancelCommand{
+            2,
+            100,
+            42
+        }}
     }));
 
     assert(controller.processOneCommand());
 
-    Receipt receipt{};
-    assert(receiptQueue.pop(receipt));
+    OutboundReceipt outbound{};
+    assert(receiptQueue.pop(outbound));
 
-    assert(receipt.type == ReceiptType::Canceled);
-    assert(receipt.requestId == 2);
-    assert(receipt.clientId == 42);
-    assert(receipt.orderId == 100);
+    assert(outbound.sessionId == 7);
+    assert(outbound.receipt.type == ReceiptType::Canceled);
+    assert(outbound.receipt.requestId == 2);
+    assert(outbound.receipt.clientId == 42);
+    assert(outbound.receipt.orderId == 100);
 }
 
 void testCancelUnknownOrderProducesRejectedReceipt() {
-    SpscQueue<Command, 1024> commandQueue;
-    SpscQueue<Receipt, 1024> receiptQueue;
+    MatchingEngineController::CommandQueue commandQueue;
+    MatchingEngineController::ReceiptQueue receiptQueue;
 
     MatchingEngineController controller(commandQueue, receiptQueue);
 
-    assert(commandQueue.push(CancelCommand{
-        1,
-        999,
-        42
+    assert(commandQueue.push(InboundCommand{
+        9,
+        Command{CancelCommand{
+            1,
+            999,
+            42
+        }}
     }));
 
     assert(controller.processOneCommand());
 
-    Receipt receipt{};
-    assert(receiptQueue.pop(receipt));
+    OutboundReceipt outbound{};
+    assert(receiptQueue.pop(outbound));
 
-    assert(receipt.type == ReceiptType::Rejected);
-    assert(receipt.requestId == 1);
-    assert(receipt.clientId == 42);
-    assert(receipt.orderId == 999);
+    assert(outbound.sessionId == 9);
+    assert(outbound.receipt.type == ReceiptType::Rejected);
+    assert(outbound.receipt.requestId == 1);
+    assert(outbound.receipt.clientId == 42);
+    assert(outbound.receipt.orderId == 999);
 }
 
 int main() {

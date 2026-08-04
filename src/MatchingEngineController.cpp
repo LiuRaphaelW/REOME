@@ -57,15 +57,20 @@ Receipt MatchingEngineController::handleCancelOrder(
 }
 
 bool MatchingEngineController::processOneCommand() {
-    Command command;
+    InboundCommand inbound;
 
-    if(!commandQueue_.pop(command)) {
+    if(!commandQueue_.pop(inbound)) {
         return false;
     }
 
-    Receipt receipt = handleCommand(command);
+    Receipt receipt = handleCommand(inbound.command);
 
-    if(!receiptQueue_.push(receipt)) {
+    OutboundReceipt outbound {
+        inbound.sessionId,
+        std::move(receipt)
+    };
+
+    if(!receiptQueue_.push(outbound)) {
         return false;
     }
     return true;
