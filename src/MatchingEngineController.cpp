@@ -1,20 +1,22 @@
 #include "MatchingEngineController.hpp"
-#include "Message.hpp"
+
+#include <utility>
+#include <variant>
 
 OrderResult MatchingEngineController::submitOrder(Order order) {
     return orderBook_.submitOrder(std::move(order));
 }
 
 bool MatchingEngineController::cancelOrder(OrderId orderId, ClientId clientId) {
+    (void)clientId;
     return orderBook_.cancelOrder(orderId);
 }
-
-
 
 Receipt MatchingEngineController::handleCommand(const Command& command) {
     if (std::holds_alternative<SubmitOrderCommand>(command)) {
         return handleSubmitOrder(std::get<SubmitOrderCommand>(command));
     }
+
     return handleCancelOrder(std::get<CancelCommand>(command));
 }
 
@@ -57,21 +59,22 @@ Receipt MatchingEngineController::handleCancelOrder(
 }
 
 bool MatchingEngineController::processOneCommand() {
-    InboundCommand inbound;
+    InboundCommand inbound{};
 
-    if(!commandQueue_.pop(inbound)) {
+    if (!commandQueue_.pop(inbound)) {
         return false;
     }
 
     Receipt receipt = handleCommand(inbound.command);
 
-    OutboundReceipt outbound {
+    OutboundReceipt outbound{
         inbound.sessionId,
         std::move(receipt)
     };
 
-    if(!receiptQueue_.push(outbound)) {
+    if (!receiptQueue_.push(std::move(outbound))) {
         return false;
     }
+
     return true;
 }
