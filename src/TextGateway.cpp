@@ -49,7 +49,7 @@ std::optional<SubmitOrderCommand> TextGateway::parseSubmitCommand(const std::str
     std::string commandType;
     RequestId requestId{};
     ClientId clientId{};
-    OrderId orderId{};
+    ClientOrderId clientOrderId{};
     std::string sideText;
     Price price{};
     Quantity quantity{};
@@ -59,7 +59,7 @@ std::optional<SubmitOrderCommand> TextGateway::parseSubmitCommand(const std::str
     input >> commandType
           >> requestId
           >> clientId
-          >> orderId
+          >> clientOrderId
           >> sideText
           >> price
           >> quantity
@@ -84,7 +84,8 @@ std::optional<SubmitOrderCommand> TextGateway::parseSubmitCommand(const std::str
     }
 
     Order order{};
-    order.id = orderId;
+    order.id = 0;
+    order.clientOrderId = clientOrderId;
     order.clientId = clientId;
     order.price = price;
     order.originalQuantity = quantity;
@@ -106,9 +107,9 @@ std::optional<CancelCommand> TextGateway::parseCancelCommand(const std::string& 
     std::string commandType;
     RequestId requestId{};
     ClientId clientId{};
-    OrderId orderId{};
+    ClientOrderId clientOrderId{};
 
-    input >> commandType >> requestId >> clientId >> orderId;
+    input >> commandType >> requestId >> clientId >> clientOrderId;
 
     if (!input || commandType != "CANCEL") {
         return std::nullopt;
@@ -121,7 +122,7 @@ std::optional<CancelCommand> TextGateway::parseCancelCommand(const std::string& 
 
     return CancelCommand{
         requestId,
-        orderId,
+        clientOrderId,
         clientId
     };
 }
@@ -151,7 +152,7 @@ std::string TextGateway::encodeReceipt(const Receipt& receipt) const {
         output << "ACCEPTED "
                << receipt.requestId << ' '
                << receipt.clientId << ' '
-               << receipt.orderId << ' '
+               << receipt.clientOrderId << ' '
                << "EXECUTED "
                << receipt.orderResult.executedQuantity << ' '
                << "TRADES "
@@ -171,24 +172,23 @@ std::string TextGateway::encodeReceipt(const Receipt& receipt) const {
         output << "CANCELLED "
                << receipt.requestId << ' '
                << receipt.clientId << ' '
-               << receipt.orderId;
+               << receipt.clientOrderId;
         break;
     
     case ReceiptType::Rejected:
         output << "REJECTED "
                << receipt.requestId << ' '
                << receipt.clientId << ' '
-               << receipt.orderId;
+               << receipt.clientOrderId;
         break;
 
     case ReceiptType::Trade:
         output << "TRADE "
                << receipt.requestId << ' '
                << receipt.clientId << ' '
-               << receipt.orderId;
+               << receipt.clientOrderId;
         break;
     }
 
     return output.str();
 }
-

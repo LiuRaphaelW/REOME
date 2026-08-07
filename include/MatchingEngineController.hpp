@@ -5,6 +5,8 @@
 #include "Order.hpp"
 #include "SpscQueue.hpp"
 
+#include <map>
+
 class MatchingEngineController {
 public:
     using CommandQueue = SpscQueue<InboundCommand, 1024>;
@@ -19,15 +21,25 @@ public:
     }
 
     OrderResult submitOrder(Order order);
-    bool cancelOrder(OrderId orderId, ClientId clientId);
+    bool cancelOrder(ClientOrderId clientOrderId, ClientId clientId);
     bool processOneCommand();
 
 private:
     Receipt handleCommand(const Command& command);
     Receipt handleSubmitOrder(const SubmitOrderCommand& command);
     Receipt handleCancelOrder(const CancelCommand& command);
+    using ClientOrderKey = std::pair<ClientId, ClientOrderId>;
+
+    OrderId assignOrderId();
+    bool resolveActiveOrder(
+        ClientId clientId,
+        ClientOrderId clientOrderId,
+        OrderId& orderId
+    );
 
     OrderBook orderBook_;
+    OrderId nextOrderId_{1};
+    std::map<ClientOrderKey, OrderId> clientOrderIndex_;
     CommandQueue& commandQueue_;
     ReceiptQueue& receiptQueue_;
 };

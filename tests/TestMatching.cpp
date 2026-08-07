@@ -16,6 +16,7 @@ Order makeOrder(
     Order order{};
 
     order.id = id;
+    order.clientOrderId = id;
     order.clientId = 1;
     order.price = price;
     order.remainingQuantity = quantity;

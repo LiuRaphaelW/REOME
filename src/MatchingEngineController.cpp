@@ -4,12 +4,58 @@
 #include <variant>
 
 OrderResult MatchingEngineController::submitOrder(Order order) {
-    return orderBook_.submitOrder(std::move(order));
+    OrderId ignored{};
+    if (resolveActiveOrder(order.clientId, order.clientOrderId, ignored)) {
+        return OrderResult{};
+    }
+
+    order.id = assignOrderId();
+    const ClientOrderKey key{order.clientId, order.clientOrderId};
+    const OrderId orderId = order.id;
+    OrderResult result = orderBook_.submitOrder(std::move(order));
+    if (orderBook_.containsOrder(orderId)) {
+        clientOrderIndex_[key] = orderId;
+    }
+
+    return result;
 }
 
-bool MatchingEngineController::cancelOrder(OrderId orderId, ClientId clientId) {
-    (void)clientId;
-    return orderBook_.cancelOrder(orderId);
+bool MatchingEngineController::cancelOrder(
+    ClientOrderId clientOrderId,
+    ClientId clientId
+) {
+    OrderId orderId{};
+    if (!resolveActiveOrder(clientId, clientOrderId, orderId)) {
+        return false;
+    }
+
+    const bool canceled = orderBook_.cancelOrder(orderId);
+    clientOrderIndex_.erase(ClientOrderKey{clientId, clientOrderId});
+    return canceled;
+}
+
+OrderId MatchingEngineController::assignOrderId() {
+    return nextOrderId_++;
+}
+
+bool MatchingEngineController::resolveActiveOrder(
+    ClientId clientId,
+    ClientOrderId clientOrderId,
+    OrderId& orderId
+) {
+    const ClientOrderKey key{clientId, clientOrderId};
+    auto location = clientOrderIndex_.find(key);
+    if (location == clientOrderIndex_.end()) {
+        return false;
+    }
+
+    if (!orderBook_.containsOrder(location->second)) {
+        clientOrderIndex_.erase(location);
+        return false;
+    }
+
+    orderId = location->second;
+    return true;
 }
 
 Receipt MatchingEngineController::handleCommand(const Command& command) {
@@ -23,13 +69,40 @@ Receipt MatchingEngineController::handleCommand(const Command& command) {
 Receipt MatchingEngineController::handleSubmitOrder(
     const SubmitOrderCommand& command
 ) {
-    OrderResult result = orderBook_.submitOrder(command.order);
+    OrderId existingOrderId{};
+    if (resolveActiveOrder(
+            command.order.clientId,
+            command.order.clientOrderId,
+            existingOrderId
+        )) {
+        return Receipt{
+            ReceiptType::Rejected,
+            command.requestId,
+            command.order.clientId,
+            existingOrderId,
+            command.order.clientOrderId,
+            OrderResult{}
+        };
+    }
+
+    Order order = command.order;
+    order.id = assignOrderId();
+    const OrderId orderId = order.id;
+    OrderResult result = orderBook_.submitOrder(std::move(order));
+
+    if (orderBook_.containsOrder(orderId)) {
+        clientOrderIndex_[ClientOrderKey{
+            command.order.clientId,
+            command.order.clientOrderId
+        }] = orderId;
+    }
 
     return Receipt{
         ReceiptType::Accepted,
         command.requestId,
         command.order.clientId,
-        command.order.id,
+        orderId,
+        command.order.clientOrderId,
         std::move(result)
     };
 }
@@ -37,23 +110,35 @@ Receipt MatchingEngineController::handleSubmitOrder(
 Receipt MatchingEngineController::handleCancelOrder(
     const CancelCommand& command
 ) {
-    const bool canceled = orderBook_.cancelOrder(command.orderId);
+    OrderId orderId{};
+    const bool canceled = resolveActiveOrder(
+        command.clientId,
+        command.clientOrderId,
+        orderId
+    ) && orderBook_.cancelOrder(orderId);
 
     if (!canceled) {
         return Receipt{
             ReceiptType::Rejected,
             command.requestId,
             command.clientId,
-            command.orderId,
+            0,
+            command.clientOrderId,
             OrderResult{}
         };
     }
+
+    clientOrderIndex_.erase(ClientOrderKey{
+        command.clientId,
+        command.clientOrderId
+    });
 
     return Receipt{
         ReceiptType::Canceled,
         command.requestId,
         command.clientId,
-        command.orderId,
+        orderId,
+        command.clientOrderId,
         OrderResult{}
     };
 }

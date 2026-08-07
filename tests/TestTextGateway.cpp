@@ -20,7 +20,8 @@ void testValidSubmitParses() {
 
     assert(submit.requestId == 1);
     assert(submit.order.clientId == 42);
-    assert(submit.order.id == 100);
+    assert(submit.order.id == 0);
+    assert(submit.order.clientOrderId == 100);
     assert(submit.order.side == Side::Buy);
     assert(submit.order.price == 50);
     assert(submit.order.originalQuantity == 10);
@@ -44,7 +45,8 @@ void testValidSellSubmitParses() {
 
     assert(submit.requestId == 2);
     assert(submit.order.clientId == 43);
-    assert(submit.order.id == 101);
+    assert(submit.order.id == 0);
+    assert(submit.order.clientOrderId == 101);
     assert(submit.order.side == Side::Sell);
     assert(submit.order.price == 55);
     assert(submit.order.originalQuantity == 20);
@@ -68,7 +70,7 @@ void testValidCancelParses() {
 
     assert(cancel.requestId == 3);
     assert(cancel.clientId == 42);
-    assert(cancel.orderId == 100);
+    assert(cancel.clientOrderId == 100);
 }
 
 void testBadCommandTypeRejected() {
@@ -161,6 +163,25 @@ void testExtraCancelFieldRejected() {
     assert(!command.has_value());
 }
 
+void testAcceptedReceiptEncodesClientOrderIdAndExecutions() {
+    TextGateway gateway;
+    Receipt receipt{
+        ReceiptType::Accepted,
+        7,
+        42,
+        9001,
+        100,
+        OrderResult{
+            {Trade{1, 9001, 9000, 50, 3}},
+            3,
+            150
+        }
+    };
+
+    assert(gateway.encodeReceipt(receipt) ==
+        "ACCEPTED 7 42 100 EXECUTED 3 TRADES 1 [9001 9000 50 3]");
+}
+
 int main() {
     testValidSubmitParses();
     testValidSellSubmitParses();
@@ -174,6 +195,7 @@ int main() {
     testZeroQuantityRejected();
     testMissingCancelFieldRejected();
     testExtraCancelFieldRejected();
+    testAcceptedReceiptEncodesClientOrderIdAndExecutions();
 
     std::cout << "All text gateway tests passed.\n";
 }

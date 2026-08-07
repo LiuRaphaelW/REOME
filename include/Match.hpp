@@ -39,4 +39,5 @@ private:
 public:
     OrderResult submitOrder(Order order);
     bool cancelOrder(OrderId orderId);
+    bool containsOrder(OrderId orderId) const;
 };

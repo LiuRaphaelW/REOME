@@ -51,6 +51,10 @@ bool OrderBook::cancelOrder(OrderId orderId) {
     return true;
 }
 
+bool OrderBook::containsOrder(OrderId orderId) const {
+    return orderIndex_.contains(orderId);
+}
+
 OrderResult OrderBook::submitOrder(Order order) {
     OrderResult result;
     if (orderIndex_.contains(order.id)) {

@@ -20,7 +20,7 @@ struct SubmitOrderCommand {
 
 struct CancelCommand {
     RequestId requestId;
-    OrderId orderId;
+    ClientOrderId clientOrderId;
     ClientId clientId;
 };
 
@@ -38,6 +38,7 @@ struct Receipt {
     RequestId requestId;
     ClientId clientId;
     OrderId orderId;
+    ClientOrderId clientOrderId;
     OrderResult orderResult;
 };
 
@@ -50,4 +51,3 @@ struct OutboundReceipt {
     ClientSessionId sessionId;
     Receipt receipt;
 };
-

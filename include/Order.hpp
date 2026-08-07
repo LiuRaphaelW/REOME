@@ -6,6 +6,7 @@
 //to avoid floating point precision issues
 
 using OrderId = uint64_t;
+using ClientOrderId = uint64_t;
 using ClientId = uint64_t;
 using Price = std::int64_t;
 using Quantity = std::uint64_t;
@@ -27,6 +28,7 @@ enum class OrderType : std::uint8_t {
 
 struct Order {
     OrderId id;
+    ClientOrderId clientOrderId;
     ClientId clientId;
     Price price;
     OrderType type;
