@@ -1,0 +1,3 @@
+[submodule "external/quickfix"]
+	path = external/quickfix
+	url = https://github.com/quickfix/quickfix.git
