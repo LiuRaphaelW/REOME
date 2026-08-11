@@ -5,8 +5,11 @@ order_book_tests
 spsc_queue_tests
 controller_tests
 text_gateway_tests
+fix_message_converter_tests
+fix_receipt_encoder_tests
 server
 tcp_client
+/build/
 
 # Local config / secrets
 .env

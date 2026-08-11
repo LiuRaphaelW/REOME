@@ -21,6 +21,27 @@ REOME is a C++ order matching engine project focused on price-time priority matc
 include/    Header files
 src/        Source files
 tests/      Unit tests
+external/   Third-party dependencies
+```
+
+## Dependencies
+
+- A C++20 compiler (`clang++` by default)
+- [QuickFIX](https://github.com/quickfix/quickfix), included as a Git submodule under `external/quickfix`
+
+## Clone
+
+Clone the repository with its submodules:
+
+```bash
+git clone --recurse-submodules <repository-url>
+cd REOME
+```
+
+If you already cloned the repository without submodules, initialize them with:
+
+```bash
+git submodule update --init --recursive
 ```
 
 ## Build
@@ -101,4 +122,3 @@ The second order crosses with the first order and should produce a trade.
 ## Current Status
 
 The project currently supports a custom text protocol over TCP. Future improvements may include engine-assigned order IDs, order ownership checks, self-trade prevention, persistence/replay, FIX protocol support, and benchmarking tools.
-
