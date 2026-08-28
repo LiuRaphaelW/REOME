@@ -1,6 +1,6 @@
 # REOME
 
-REOME is a C++ order matching engine project focused on price-time priority matching, TCP client/server communication, and a separated network-to-engine architecture.
+REOME is a C++ order matching engine project focused on price-time priority matching, TCP and FIX 4.4 connectivity, and a separated network-to-engine architecture.
 
 ## Features
 
@@ -11,9 +11,11 @@ REOME is a C++ order matching engine project focused on price-time priority matc
 - Trade generation with execution quantity and price
 - Text-based command gateway
 - TCP server and client
+- FIX 4.4 order translation, execution-report encoding, and QuickFIX gateway
+- QuickFIX acceptor server and demonstration initiator client
 - Multi-client server support
 - Separate network and matching-engine threads using SPSC queues
-- Unit tests for matching, queues, controller behavior, and command parsing
+- Unit tests for matching, queues, controller behavior, command parsing, FIX translation, session registration, and gateway integration
 
 ## Project Structure
 
@@ -53,13 +55,19 @@ make clean
 make
 ```
 
+The Makefile configures and builds the QuickFIX submodule as a static library in `build/quickfix`; it does not compile a hand-selected subset of QuickFIX sources.
+
 ## Run Tests
 
 ```bash
 make run
 ```
 
-This runs the order book, queue, controller, and text gateway tests.
+This runs the order book, queue, controller, text gateway, FIX converter/encoder, FIX registry, and FIX gateway tests. To run only the new registry and gateway coverage:
+
+```bash
+make run-fix-gateway
+```
 
 ## Run Server
 
@@ -76,6 +84,39 @@ Start a client in another terminal:
 ```
 
 You can start multiple clients and submit orders from different terminals.
+
+## FIX 4.4 Server and Client
+
+Build the QuickFIX-backed programs:
+
+```bash
+make fix_server fix_client
+```
+
+Start the acceptor with the development configuration:
+
+```bash
+./fix_server config/fix_acceptor.cfg
+```
+
+In another terminal, start the interactive initiator:
+
+```bash
+./fix_client config/fix_initiator.cfg
+```
+
+The client accepts these commands:
+
+```text
+limit <ClOrdID> <buy|sell> <price> <quantity>
+market <ClOrdID> <buy|sell> <quantity>
+cancel <ClOrdID> <OrigClOrdID> <buy|sell>
+quit
+```
+
+The development session uses FIX 4.4 with acceptor `SenderCompID=REOME`, initiator `SenderCompID=CLIENT1`, and TCP port `9878`. The acceptor configuration explicitly binds this session to `ClientSessionId=1` and `ClientId=1001`; client identity is never read from an order message.
+
+Both [`config/fix_acceptor.cfg`](config/fix_acceptor.cfg) and [`config/fix_initiator.cfg`](config/fix_initiator.cfg) use QuickFIX in-memory message stores. They are development settings, not production credentials or persistence configuration.
 
 ## Text Protocol
 
@@ -121,4 +162,6 @@ The second order crosses with the first order and should produce a trade.
 
 ## Current Status
 
-The project currently supports a custom text protocol over TCP. Future improvements may include engine-assigned order IDs, order ownership checks, self-trade prevention, persistence/replay, FIX protocol support, and benchmarking tools.
+The project supports both the existing custom text protocol and a FIX 4.4 QuickFIX acceptor. The FIX gateway translates new orders and cancellations into the existing SPSC command queue and translates controller receipts and trades into execution reports or cancel rejects, including reports for FIX-owned resting orders.
+
+FIX session bindings, order correlations, execution totals, `ExecID` allocation, and QuickFIX sequence state are in memory. There is no durable message store, resend/replay customization, restart recovery, matching-engine journal, or order-book snapshot yet. Persistence and replay are intentionally deferred to a later milestone. Other future improvements include self-trade prevention and benchmarking tools.

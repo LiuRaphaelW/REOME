@@ -45,6 +45,7 @@ struct FixExecutionReportData {
     std::optional<Price> lastPrice;
     FixOrderStatus status;
     std::string text;
+    std::string origClOrdId;
 };
 
 struct FixCancelRejectData {

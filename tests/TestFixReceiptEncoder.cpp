@@ -23,6 +23,7 @@ FixExecutionReportData newOrderData() {
         std::nullopt,
         std::nullopt,
         FixOrderStatus::New,
+        "",
         ""
     };
 }
@@ -154,6 +155,7 @@ void testCanceledOrderReport() {
     data.lastQuantity.reset();
     data.lastPrice.reset();
     data.status = FixOrderStatus::Canceled;
+    data.origClOrdId = "ORIGINAL-A";
 
     FIX44::ExecutionReport report = encoder.encodeExecutionReport(data);
     assert(report.getField(FIX::FIELD::ExecType) == "4");
@@ -161,6 +163,7 @@ void testCanceledOrderReport() {
     assertQuantities(report, 10, 4, 0, 100.25);
     assert(!report.isSetField(FIX::FIELD::LastQty));
     assert(!report.isSetField(FIX::FIELD::LastPx));
+    assert(report.getField(FIX::FIELD::OrigClOrdID) == "ORIGINAL-A");
 }
 
 void testCancelReject() {

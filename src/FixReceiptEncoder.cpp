@@ -164,6 +164,9 @@ FIX44::ExecutionReport FixReceiptEncoder::encodeExecutionReport(
         FIX::AvgPx(toFixPrice(data.averagePrice, true))
     );
     report.set(FIX::ClOrdID(data.clOrdId));
+    if (!data.origClOrdId.empty()) {
+        report.set(FIX::OrigClOrdID(data.origClOrdId));
+    }
     report.set(FIX::Symbol(data.symbol));
     report.set(FIX::OrderQty(toFixQuantity(data.orderQuantity)));
 

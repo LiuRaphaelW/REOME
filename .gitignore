@@ -7,8 +7,12 @@ controller_tests
 text_gateway_tests
 fix_message_converter_tests
 fix_receipt_encoder_tests
+fix_session_registry_tests
+fix_gateway_tests
 server
 tcp_client
+fix_server
+fix_client
 /build/
 
 # Local config / secrets
