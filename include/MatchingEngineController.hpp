@@ -42,4 +42,5 @@ private:
     std::map<ClientOrderKey, OrderId> clientOrderIndex_;
     CommandQueue& commandQueue_;
     ReceiptQueue& receiptQueue_;
+    std::optional<OutboundReceipt> pendingReceipt_;
 };

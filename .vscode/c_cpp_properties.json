@@ -7,7 +7,8 @@
       "includePath": [
         "${workspaceFolder}/include",
         "${workspaceFolder}/src",
-        "${workspaceFolder}/tests"
+        "${workspaceFolder}/tests",
+        "${workspaceFolder}/external/quickfix/src/C++"
       ]
     }
   ],

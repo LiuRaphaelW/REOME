@@ -146,6 +146,14 @@ Receipt MatchingEngineController::handleCancelOrder(
 bool MatchingEngineController::processOneCommand() {
     InboundCommand inbound{};
 
+    if (pendingReceipt_) {
+        if (!receiptQueue_.push(*pendingReceipt_)) {
+            return false; 
+        }
+
+        pendingReceipt_.reset();
+    }
+
     if (!commandQueue_.pop(inbound)) {
         return false;
     }
@@ -157,7 +165,8 @@ bool MatchingEngineController::processOneCommand() {
         std::move(receipt)
     };
 
-    if (!receiptQueue_.push(std::move(outbound))) {
+    if (!receiptQueue_.push(outbound)) {
+        pendingReceipt_ = std::move(outbound);
         return false;
     }
 
